@@ -654,12 +654,13 @@ main() {
 
     # With a terminal available, continue setup: sign in, then register the
     # daemon service and install the skills via `clor install`.
-    # CLOR_INSTALL_FROM_CLI=1 means the authenticated parent `clor install`
-    # invoked this script and runs those steps itself.
+    # CLOR_INSTALL_ONLY=true installs the binary and leaves setup to the caller,
+    # such as `clor install` or a command that adds the computer with a token.
+    # CLOR_INSTALL_FROM_CLI=1 is the earlier name, still sent by older CLIs.
     # Without a terminal (CI, Dockerfiles), stop after installing the
     # binary and print the next command.
 
-    if [[ "${CLOR_INSTALL_FROM_CLI:-}" != "1" ]]; then
+    if [[ "${CLOR_INSTALL_ONLY:-}" != "true" && "${CLOR_INSTALL_FROM_CLI:-}" != "1" ]]; then
         if [[ -t 1 && -r /dev/tty ]]; then
             "${EXE}" account login --wait </dev/tty
             CLOR_INSTALL_FORCE="false" "${EXE}" install </dev/tty

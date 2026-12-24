@@ -47,12 +47,12 @@ prepare_home() {
 run_install() {
     local TEST_HOME="$1"
     local LOGIN_EXIT="$2"
-    local INSTALL_FROM_CLI="$3"
+    local INSTALL_FLAG="$3"
     local TEST_OUTPUT="$4"
     local TEST_LOG="$5"
     local TEST_PATH="${TEST_HOME}/.local/bin:/usr/bin:/bin"
     local COMMAND
-    COMMAND="env HOME=${TEST_HOME} PATH=${TEST_PATH} SHELL=/bin/bash CLOR_AUTOUPDATE=false CLOR_INSTALL_FORCE=false CLOR_INSTALL_FROM_CLI=${INSTALL_FROM_CLI} CLOR_TEST_VERSION=${PINNED_VERSION} CLOR_TEST_LOGIN_EXIT=${LOGIN_EXIT} CLOR_TEST_LOG=${TEST_LOG} /bin/bash ${INSTALL_SCRIPT}"
+    COMMAND="env HOME=${TEST_HOME} PATH=${TEST_PATH} SHELL=/bin/bash CLOR_AUTOUPDATE=false CLOR_INSTALL_FORCE=false ${INSTALL_FLAG} CLOR_TEST_VERSION=${PINNED_VERSION} CLOR_TEST_LOGIN_EXIT=${LOGIN_EXIT} CLOR_TEST_LOG=${TEST_LOG} /bin/bash ${INSTALL_SCRIPT}"
     script --quiet --return --command "${COMMAND}" /dev/null > "${TEST_OUTPUT}" 2>&1
 }
 
@@ -92,18 +92,23 @@ test_login_success_runs_install() {
     fi
 }
 
-test_cli_recursion_guard_skips_bootstrap() {
+test_install_only_skips_bootstrap() {
+    local INSTALL_FLAG
     local TEST_HOME
     local TEST_LOG
+    local TEST_NAME
     local TEST_OUTPUT
-    TEST_HOME="$(prepare_home recursion-guard)"
-    TEST_LOG="${TEST_ROOT}/recursion-guard/invocations"
-    TEST_OUTPUT="${TEST_ROOT}/recursion-guard/output"
+    for INSTALL_FLAG in CLOR_INSTALL_ONLY=true CLOR_INSTALL_FROM_CLI=1; do
+        TEST_NAME="${INSTALL_FLAG%%=*}"
+        TEST_HOME="$(prepare_home "${TEST_NAME}")"
+        TEST_LOG="${TEST_ROOT}/${TEST_NAME}/invocations"
+        TEST_OUTPUT="${TEST_ROOT}/${TEST_NAME}/output"
 
-    run_install "${TEST_HOME}" "0" "1" "${TEST_OUTPUT}" "${TEST_LOG}"
-    if grep --extended-regexp '^(account|install)' "${TEST_LOG}" >/dev/null; then
-        fail "CLI recursion guard ran the script bootstrap"
-    fi
+        run_install "${TEST_HOME}" "0" "${INSTALL_FLAG}" "${TEST_OUTPUT}" "${TEST_LOG}"
+        if grep --extended-regexp '^(account|install)' "${TEST_LOG}" >/dev/null; then
+            fail "${INSTALL_FLAG} ran the script bootstrap"
+        fi
+    done
 }
 
 test_headless_install_reports_remaining_setup() {
@@ -257,7 +262,7 @@ test_generated_scheduler_configurations() {
 
 test_login_failure_stops_install
 test_login_success_runs_install
-test_cli_recursion_guard_skips_bootstrap
+test_install_only_skips_bootstrap
 test_headless_install_reports_remaining_setup
 test_autoupdate_time_is_stable_and_bounded
 test_checksum_implementations_match
