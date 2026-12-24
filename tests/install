@@ -34,6 +34,7 @@ prepare_home() {
         '    version) printf '\''clor version %s\n'\'' "${CLOR_TEST_VERSION}" ;;' \
         '    account) exit "${CLOR_TEST_LOGIN_EXIT:-0}" ;;' \
         '    install) exit "${CLOR_TEST_INSTALL_EXIT:-0}" ;;' \
+        '    computer) printf '\''token %s %s\n'\'' "$(cat)" "${CLOR_COMPUTER_TOKEN:-unset}" >> "${CLOR_TEST_LOG}" ;;' \
         '    --help) exit 0 ;;' \
         'esac' > "${TEST_BIN}/clor"
     chmod 755 "${TEST_BIN}/clor"
@@ -109,6 +110,24 @@ test_install_only_skips_bootstrap() {
             fail "${INSTALL_FLAG} ran the script bootstrap"
         fi
     done
+}
+
+test_computer_token_adds_computer() {
+    local TEST_HOME
+    local TEST_LOG
+    local TEST_OUTPUT
+    TEST_HOME="$(prepare_home computer-token)"
+    TEST_LOG="${TEST_ROOT}/computer-token/invocations"
+    TEST_OUTPUT="${TEST_ROOT}/computer-token/output"
+
+    run_install "${TEST_HOME}" "0" "CLOR_COMPUTER_TOKEN=example" "${TEST_OUTPUT}" "${TEST_LOG}"
+    grep --fixed-strings --line-regexp 'computer add --token-stdin' "${TEST_LOG}" >/dev/null ||
+        fail "computer token did not add the computer"
+    grep --fixed-strings --line-regexp 'token example unset' "${TEST_LOG}" >/dev/null ||
+        fail "computer token was not passed only through stdin"
+    if grep --extended-regexp '^(account|install)' "${TEST_LOG}" >/dev/null; then
+        fail "computer token ran the signed-in setup"
+    fi
 }
 
 test_headless_install_reports_remaining_setup() {
@@ -263,6 +282,7 @@ test_generated_scheduler_configurations() {
 test_login_failure_stops_install
 test_login_success_runs_install
 test_install_only_skips_bootstrap
+test_computer_token_adds_computer
 test_headless_install_reports_remaining_setup
 test_autoupdate_time_is_stable_and_bounded
 test_checksum_implementations_match

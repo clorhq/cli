@@ -660,8 +660,15 @@ main() {
     # Without a terminal (CI, Dockerfiles), stop after installing the
     # binary and print the next command.
 
+    # CLOR_COMPUTER_TOKEN adds this computer with a one-time token instead,
+    # with no sign-in or terminal.
+
     if [[ "${CLOR_INSTALL_ONLY:-}" != "true" && "${CLOR_INSTALL_FROM_CLI:-}" != "1" ]]; then
-        if [[ -t 1 && -r /dev/tty ]]; then
+        if [[ -n "${CLOR_COMPUTER_TOKEN:-}" ]]; then
+            local computer_token="${CLOR_COMPUTER_TOKEN}"
+            unset CLOR_COMPUTER_TOKEN
+            "${EXE}" computer add --token-stdin <<< "${computer_token}"
+        elif [[ -t 1 && -r /dev/tty ]]; then
             "${EXE}" account login --wait </dev/tty
             CLOR_INSTALL_FORCE="false" "${EXE}" install </dev/tty
         else
